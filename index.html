@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MGIT x NEC // 3D Interactive Dashboard</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --color-primary: #FFFFFF;
+      --color-secondary: rgba(255, 255, 255, 0.5);
+      --color-tertiary: #374151;
+      --color-neutral: #000000;
+      --color-surface: #000000;
+      --color-on-surface: #FFFFFF;
+      --color-accent: #00FF66; /* green glow for active systems */
+      
+      --font-display: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+      
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-full: 9999px;
+      
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--color-neutral);
+      color: var(--color-on-surface);
+      font-family: var(--font-display);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* WebGL Canvas */
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Dashboard UI Overlay Grid */
+    #dashboard-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 24px;
+      transition: opacity 0.5s var(--ease-out-expo);
+    }
+
+    #dashboard-ui.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .interactive-element {
+      pointer-events: auto;
+    }
+
+    /* Header Panel */
+    .dashboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--color-tertiary);
+      border-radius: var(--radius-md);
+      padding: 16px 24px;
+      margin-bottom: 24px;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-logo-text {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .brand-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--color-tertiary);
+    }
+
+    .nec-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-secondary);
+      letter-spacing: 1.5px;
+      border: 1px solid var(--color-tertiary);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 1px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--color-accent);
+      box-shadow: 0 0 10px var(--color-accent);
+      animation: pulse 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    /* Sidebar Content Panel */
+    .dashboard-body {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--color-tertiary);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-height: calc(100vh - 200px);
+      overflow-y: auto;
+    }
+
+    .panel h2 {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      border-bottom: 1px solid var(--color-tertiary);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .metric-label {
+      color: var(--color-secondary);
+      font-family: var(--font-mono);
+      letter-spacing: 0.5px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }
+
+    /* Progress bar styling */
+    .progress-bar-container {
+      width: 100%;
+      height: 4px;
+      background: var(--color-tertiary);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--color-primary);
+      width: 75%; /* Simulating NEC progress */
+    }
+
+    /* Footer Buttons Bar */
+    .dashboard-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--color-tertiary);
+      border-radius: var(--radius-md);
+      padding: 12px 24px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      color: var(--color-on-surface);
+      background: transparent;
+      border: 1px solid var(--color-tertiary);
+      padding: 8px 16px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.3s var(--ease-out-expo);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      border-color: var(--color-primary);
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-active {
+      background: var(--color-primary);
+      color: var(--color-neutral);
+      border-color: var(--color-primary);
+    }
+
+    .btn-active:hover {
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--color-neutral);
+    }
+
+    .footer-left {
+      display: flex;
+      gap: 12px;
+    }
+
+    .footer-right {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .instruction-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--color-secondary);
+      letter-spacing: 0.5px;
+    }
+
+    /* Screen UI Hide Control */
+    .hud-toggle-btn {
+      position: absolute;
+      top: 40px;
+      right: 40px;
+      z-index: 100;
+      display: none; /* Controlled via state */
+    }
+
+    .hud-toggle-btn.visible {
+      display: block;
+    }
+  </style>
+
+</head>
+<body>
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- HUD Toggle when UI is hidden -->
+  <button id="toggle-hud-show" class="btn interactive-element hud-toggle-btn" style="position: absolute; top: 24px; right: 24px; z-index: 100; display: none;">Show HUD</button>
+
+  <!-- Main Dashboard Layout -->
+  <div id="dashboard-ui">
+    
+    <!-- Header -->
+    <header class="dashboard-header interactive-element">
+      <div class="brand-section">
+        <div class="brand-logo-text">Idea Incubator</div>
+        <div class="brand-divider"></div>
+        <div class="nec-tag">MGIT X NEC</div>
+      </div>
+      <div class="system-status">
+        <div class="status-dot"></div>
+        <span>TELEMETRY ONLINE // 60 FPS</span>
+      </div>
+    </header>
+
+    <!-- Content Panel Layer -->
+    <div class="dashboard-body">
+      
+      <!-- Left Diagnostics Panel -->
+      <aside class="panel interactive-element">
+        <h2>Telemetry</h2>
+        
+        <div class="metric-row">
+          <span class="metric-label">CAMERA COORDS:</span>
+          <span id="camera-coords" class="metric-value">Calculated...</span>
+        </div>
+        
+        <div class="metric-row">
+          <span class="metric-label">CONTROLS:</span>
+          <span class="metric-value">ORBIT / ACTIVE</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">DAMPING:</span>
+          <span class="metric-value">0.125 (LERP)</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">SHADOW MAP:</span>
+          <span class="metric-value">PCF_SHADOWS</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">WEBGL RENDERER:</span>
+          <span class="metric-value">ANTIALIAS ON</span>
+        </div>
+        
+        <div class="metric-row">
+          <span class="metric-label">TICK INTERVAL:</span>
+          <span class="metric-value">RAF LOOP</span>
+        </div>
+      </aside>
+
+      <!-- Right Club Stats Panel -->
+      <aside class="panel interactive-element">
+        <h2>Incubator Hub</h2>
+        
+        <div class="metric-row">
+          <span class="metric-label">ACTIVE MEMBERS:</span>
+          <span class="metric-value">70+ RESEARCHERS</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">PROJECTS DEPLOYED:</span>
+          <span class="metric-value">20+ RUNNING</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">FOUNDATION:</span>
+          <span class="metric-value">APR 17, 2019</span>
+        </div>
+
+        <div>
+          <div class="metric-row">
+            <span class="metric-label">NEC CHALLENGE STAGE:</span>
+            <span class="metric-value">75% COMPLETE</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">HOST ORG:</span>
+          <span class="metric-value">E-CELL IIT BOMBAY</span>
+        </div>
+
+        <div class="metric-row">
+          <span class="metric-label">LOCATION:</span>
+          <span class="metric-value">HYDERABAD, IND</span>
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="dashboard-footer interactive-element">
+      <div class="footer-left">
+        <a href="/" class="btn">← Exit To Hub</a>
+        <button id="toggle-damping" class="btn" style="display: none;">Damping: ON</button>
+      </div>
+      <div class="footer-right">
+        <span class="instruction-text">DRAG TO ROTATE // SCROLL TO ZOOM</span>
+        <button id="toggle-hud-hide" class="btn btn-active">Hide HUD</button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Dashboard Script -->
+  <script type="module" src="dashboard.js"></script>
+  
+  <script>
+    // Pure UI interactivity
+    const hud = document.getElementById('dashboard-ui');
+    const hideBtn = document.getElementById('toggle-hud-hide');
+    const showBtn = document.getElementById('toggle-hud-show');
+
+    hideBtn.addEventListener('click', () => {
+      hud.classList.add('hidden');
+      showBtn.style.display = 'block';
+    });
+
+    showBtn.addEventListener('click', () => {
+      hud.classList.remove('hidden');
+      showBtn.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
